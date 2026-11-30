@@ -1,6 +1,6 @@
 // The league map: every club's logo sits at its ORtg (across) and DRtg (down, the lowest at the top) as Ratings shows
 // them, on one scale for both axes; a logo picked shows the club's ORtg, DRtg and net rating with the ranks Ratings
-// gives, the best net rating picked on arrival; it fits a phone without a sideways scroll and reads in Turkish. Home
+// gives, the best net rating picked on arrival; a click or tap on a logo opens the club page; it fits a phone without a sideways scroll and reads in Turkish. Home
 // carries the same map, logo for logo.
 import {test, expect} from '@playwright/test';
 import {PHONE, prepare, settled, go, noSidewaysScroll} from './site.js';
@@ -36,11 +36,14 @@ test('each logo stands at the club\'s ratings, and a pick shows the Ratings valu
   const want = c => Object.fromEntries(['ortg', 'drtg', 'net'].map(x => [x, R[c][x]]));
   expect(await card()).toEqual({c: best, v: want(best)});
   for (const c of ['BOS', 'SAC']) {
-    await page.click(`#st-map .lm-d[data-team="${c}"]`, {force: true});
+    await page.hover(`#st-map .lm-d[data-team="${c}"]`, {force: true});
     expect(await card()).toEqual({c, v: want(c)});
     expect(await page.$$eval('#st-map .lm-d.on', bs => bs.map(x => x.dataset.team))).toEqual([c]);
     expect(await page.getAttribute('#st-map-card a', 'href')).toBe(`#team/${c}`);
   }
+  // a click opens the club page
+  await page.click('#st-map .lm-d[data-team="BOS"]', {force: true});
+  await page.waitForFunction(() => location.hash === '#team/BOS' && !document.querySelector('#pg-team').hidden);
   expect(problems, 'the page reported errors').toEqual([]);
 });
 
@@ -55,15 +58,17 @@ test('Home shows the same map as Standings', async ({page}) => {
   expect(await page.isHidden('#hm-map-sec')).toBe(false);
   expect(await read('#hm-map')).toEqual(st);
   expect(await page.innerHTML('#hm-map-box-card')).toBe(stCard);
-  await page.click('#hm-map .lm-d[data-team="SAC"]', {force: true});
+  await page.hover('#hm-map .lm-d[data-team="SAC"]', {force: true});
   expect(await page.getAttribute('#hm-map-box-card', 'data-team')).toBe('SAC');
   expect(await page.getAttribute('#hm-map-sec .more', 'href')).toBe('#standings/map');
+  await page.click('#hm-map .lm-d[data-team="SAC"]', {force: true});
+  await page.waitForFunction(() => location.hash === '#team/SAC' && !document.querySelector('#pg-team').hidden);
   expect(problems, 'the page reported errors').toEqual([]);
 });
 
 test.describe('phone', () => {
   test.use(PHONE);
-  test('the map fits a phone in Turkish and a tap picks a club', async ({page}) => {
+  test('the map fits a phone in Turkish and a tap opens the club page', async ({page}) => {
     const problems = await prepare(page, {lang: 'tr', theme: 'dark'});
     await page.goto('./?l#standings/map');
     await settled(page);
@@ -73,7 +78,7 @@ test.describe('phone', () => {
     const box = await page.$eval('#st-map .lm', el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; });
     expect(Math.abs(box[0] - box[1]), 'the sheet is square').toBeLessThan(2);
     await page.tap('#st-map .lm-d[data-team="BOS"]', {force: true});
-    expect(await page.getAttribute('#st-map-card', 'data-team')).toBe('BOS');
+    await page.waitForFunction(() => location.hash === '#team/BOS' && !document.querySelector('#pg-team').hidden);
     expect(await page.evaluate(() => [...MISSING])).toEqual([]);
     expect(problems, 'the page reported errors').toEqual([]);
   });

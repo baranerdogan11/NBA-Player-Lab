@@ -1808,8 +1808,9 @@ function teamRatings(view, clubs, standing) {
 // ---- League map: each club placed by its ORtg (across) and DRtg (down the sheet, the lowest at the top), the values
 // and ranks Ratings shows (teamVals, rankBy). Both axes share one scale, so the diagonal is a net rating of zero; the
 // dashed lines are the league's rating, every point scored over every possession (one value for offense and defense),
-// rounded once by rq. A logo picked (the best net rating to begin with) shows its three ratings under the sheet. Standings
-// draws it as st-map, Home as hm-map-box, from the same ratings.json
+// rounded once by rq. A logo pointed at (the best net rating to begin with) shows its three ratings under the sheet,
+// and a logo clicked or tapped opens the club page. Standings draws it as st-map, Home as hm-map-box, from the same
+// ratings.json
 const LM_CARD = {};
 function teamMap(clubs, id = 'st-map') {
   const rows = clubs.map(c => ({code: c.code, v: teamVals(c)})).filter(r => r.v.ortg != null && r.v.drtg != null);
@@ -1833,7 +1834,7 @@ function teamMap(clubs, id = 'st-map') {
       return `<span data-k="${k}"><b class="lb"${def(RT_DEF[k])}>${t(l + '@stat')}</b><span class="v${c}">${rtShow(k, v)}</span><small class="rk">${rank[k](v)}</small></span>`;
     }).join('');
   }
-  const dots = rows.map(r => `<button type="button" class="lm-d" data-team="${r.code}" data-ortg="${rtShow('ortg', r.v.ortg)}" data-drtg="${rtShow('drtg', r.v.drtg)}" style="left:${at(r.v.ortg)}%;top:${at(r.v.drtg)}%" aria-label="${esc(tname(r.code))}">${logo(r.code, 'mark')}</button>`).join('');
+  const dots = rows.map(r => `<a class="lm-d" href="#team/${r.code}" data-team="${r.code}" data-ortg="${rtShow('ortg', r.v.ortg)}" data-drtg="${rtShow('drtg', r.v.drtg)}" style="left:${at(r.v.ortg)}%;top:${at(r.v.drtg)}%" aria-label="${esc(tname(r.code))}">${logo(r.code, 'mark')}</a>`).join('');
   return `<section class="panel lm-sec" id="${id}"><div class="lm-plot"><span class="lm-ax y"${def(RT_DEF.drtg)}>${t('DRtg@stat')}</span><div class="lm" role="group" aria-label="${esc(t('League map'))}"${lg == null ? '' : ` data-lg="${rtShow('ortg', lg)}"`}>`
     + `<svg class="lm-bg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bg}</svg>`
     + ticks.map(q => `<span class="tx" style="left:${at(q)}%">${tk(q)}</span><span class="ty" style="top:${at(q)}%">${tk(q)}</span>`).join('')
@@ -1848,8 +1849,9 @@ function lmPick(b) {
   card.dataset.team = b.dataset.team;
   card.innerHTML = LM_CARD[b.dataset.team] || '';
 }
+// a logo is a link to the club page; pointing at it with a mouse, or tabbing to it, shows its ratings first
 for (const el of [$('#st-body'), $('#hm-map')]) {
-  el.addEventListener('click', e => { const b = e.target.closest('.lm-d'); if (b) lmPick(b); });
+  el.addEventListener('focusin', e => { const b = e.target.closest('.lm-d'); if (b) lmPick(b); });
   el.addEventListener('pointerover', e => { const b = e.target.closest('.lm-d'); if (b && e.pointerType === 'mouse') lmPick(b); });
 }
 // ---- Quarter by quarter, from the score by period of every final in games.json (the box score's, as on the game page):
