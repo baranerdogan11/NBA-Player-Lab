@@ -1020,6 +1020,11 @@ document.addEventListener('visibilitychange', () => {
 });
 const PAGES = ['home', 'player', 'compare', 'standings', 'games', 'game', 'team', 'leaders', 'privacy', 'glossary', 'league'];
 let seq = 0;
+// A new page (another club, player, game or tab of the phone bar) opens at the top; a tab inside a page (Standings, Leaders,
+// Games) or a game picked in a player's log keeps the place. Back and forward leave the scroll to the browser: route()
+// stamps each history entry it draws, so an entry without a stamp is one just opened.
+let WHERE = '';
+const where = (page, a, b, c) => page === 'player' ? `${a}/${b || ''}` : ['team', 'game', 'compare', 'league'].includes(page) ? `${page}/${b || ''}/${page === 'compare' ? c || '' : ''}` : page;
 async function route() {
   const [a = '', b, c, d] = decodeURIComponent(location.hash.slice(1)).split('/');
   const my = ++seq;
@@ -1046,6 +1051,10 @@ async function route() {
     }
     if (my !== seq) return;
     for (const p of PAGES) $(`#pg-${p}`).hidden = p !== page;
+    const here = where(page, a, b, c), fresh = !history.state;
+    if (fresh) history.replaceState({at: Date.now()}, '');
+    if (fresh && WHERE && here !== WHERE) scrollTo({top: 0, left: 0, behavior: 'instant'});
+    WHERE = here;
     const tab = page === 'game' ? 'games' : page;
     for (const el of $$('[data-pg]')) { if (el.dataset.pg === tab) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
     document.body.dataset.page = page;
