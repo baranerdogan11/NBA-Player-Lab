@@ -1,6 +1,6 @@
 {
  "season": "2026-27",
- "checked_at": "2026-11-30T04:30:50Z",
+ "checked_at": "2026-11-30T15:23:23Z",
  "rows": {
   "teams": 30,
   "games": 1296,
@@ -10,7 +10,7 @@
   "team_box": 592,
   "periods": 2400,
   "events": 175416,
-  "shots": 52005
+  "shots": 52004
  },
  "games": 296,
  "tests": 41,
