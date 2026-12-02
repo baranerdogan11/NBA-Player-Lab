@@ -417,7 +417,23 @@ html[data-theme="dark"] .flow svg path[data-team]{filter:brightness(1.7) saturat
 .fl-cur{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
 .fl-tip{position:absolute;top:2px;z-index:1;padding:6px 10px;background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:900 .7812rem/1.2 var(--sans);white-space:nowrap;pointer-events:none}
 .fl-tip small{display:block;margin-bottom:3px;font:italic 400 .8125rem/1 var(--serif)}
-.fl-q{position:relative;height:16px;margin:6px 0 0}
+.fl-q{position:relative;height:16px;margin:2px 0 0}
+/* the minute slider: as wide as the chart, its handle's centre on the chart's cursor; the step buttons sit in the heading */
+.fl-min{display:block;box-sizing:border-box;width:calc(100% + 22px);height:30px;margin:4px 0 0 -11px;padding:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.fl-min::-webkit-slider-runnable-track{height:30px;background:linear-gradient(var(--ink),var(--ink)) 11px 50%/calc(100% - 22px) 2px no-repeat}
+.fl-min::-moz-range-track{height:30px;background:linear-gradient(var(--ink),var(--ink)) 11px 50%/calc(100% - 22px) 2px no-repeat}
+.fl-min::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:4px;border:2px solid var(--ink);border-radius:0;background:var(--paper);box-shadow:2px 2px 0 var(--ink)}
+.fl-min::-moz-range-thumb{box-sizing:border-box;width:22px;height:22px;border:2px solid var(--ink);border-radius:0;background:var(--paper);box-shadow:2px 2px 0 var(--ink)}
+.fl-min.on::-webkit-slider-thumb{background:var(--A)}
+.fl-min.on::-moz-range-thumb{background:var(--A)}
+.fl-min:focus{outline:0}
+.fl-min:focus-visible::-webkit-slider-thumb{outline:3px solid var(--A);outline-offset:2px}
+.fl-min:focus-visible::-moz-range-thumb{outline:3px solid var(--A);outline-offset:2px}
+.fl-steps{display:flex;gap:10px;margin-left:auto}
+.fl-steps button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:2px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+.fl-steps button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.fl-steps button:focus-visible{outline:3px solid var(--A);outline-offset:2px}
+.fl-steps svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:square}
 .fl-q span{position:absolute;transform:translateX(-50%);font:900 .6562rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
 .fl-sum{margin:14px 0 16px}
 .fl-sum{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -816,7 +832,7 @@ html.swap,html.swap *{transition:background-color .3s,color .3s}
     <section class="panel"><h2 data-t="Season series">Season series</h2><div class="cards" id="pv-meet"></div></section>
     </div>
     <div id="gm-final">
-    <section class="panel" id="gm-flow-sec" hidden><h2 data-t="Game flow">Game flow</h2><div class="flow" id="gm-flow" tabindex="0"></div><div class="fl-q" id="gm-flow-q"></div><div class="tiles fl-sum" id="gm-flow-sum"></div></section>
+    <section class="panel" id="gm-flow-sec" hidden><h2><span data-t="Game flow">Game flow</span><span class="fl-steps"><button type="button" data-go="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button><button type="button" data-go="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></span></h2><div class="flow" id="gm-flow" tabindex="0"></div><input type="range" class="fl-min" id="gm-flow-min" min="0" max="48" step="1" value="48"><div class="fl-q" id="gm-flow-q"></div><div class="tiles fl-sum" id="gm-flow-sum"></div></section>
     <section class="panel"><h2 data-t="Score by period">Score by period</h2><div class="scroll"><table class="tbl" id="gm-periods"></table></div></section>
     <section class="panel"><h2 data-t="Shot charts">Shot charts</h2><div class="courts two" id="gm-shots"></div></section>
     <div id="gm-box"></div>
@@ -2153,7 +2169,8 @@ async function renderGames(date, my) {
 const perName = (i, n) => i < 4 ? `${t('Q')}${i + 1}` : n === 5 ? t('OT') : `${t('OT')}${i - 3}`;
 
 // ---- Game flow (site_data.game_flow): the margin after every change of score on a clock of game time, in tenths of a
-// second; the home club's colour above the line, the away club's below. Tap, drag or the arrow keys read a scoring play
+// second; the home club's colour above the line, the away club's below. Tap, drag or the arrow keys read a scoring play;
+// the slider under it and the step buttons in its heading read the score at every minute of game time
 const PSTART = p => p <= 5 ? 7200 * (p - 1) : 28800 + 3000 * (p - 5);
 // the periods played: a scoreless overtime last in the list is the feed's game-end marker (site_data.played)
 const played = periods => { let n = periods.length; while (n > 4 && !periods[n - 1][0] && !periods[n - 1][1]) n--; return n; };
@@ -2181,8 +2198,15 @@ function drawFlow(g) {
   const ca = near(ch, ca0[0]) ? ca0[1] : ca0[0];
   const step = 'M0 80' + pts.map(p => `H${x(p[0]).toFixed(1)}V${y(p[1] - p[2]).toFixed(1)}`).join('') + 'H1000V80Z';
   const ticks = Array.from({length: n - 1}, (_, i) => `M${x(PSTART(i + 2)).toFixed(1)} 0V160`).join('');
-  FL = {g, pts, end, i: null, status: ''};
+  FL = {g, pts, end, i: null, m: null, mins: end / 600, status: ''};
   box.setAttribute('aria-label', t('Game flow'));
+  const sl = $('#gm-flow-min');
+  sl.max = String(FL.mins);
+  sl.value = String(FL.mins);
+  sl.classList.toggle('on', false);
+  sl.setAttribute('aria-valuetext', t('Final'));
+  sl.setAttribute('aria-label', t('Game minute'));
+  $$('.fl-steps button', sec).forEach(b => b.setAttribute('aria-label', t(+b.dataset.go < 0 ? 'One minute back' : 'One minute on')));
   box.innerHTML = `<svg viewBox="0 0 1000 160" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="fl-up"><rect width="1000" height="80"/></clipPath><clipPath id="fl-dn"><rect y="80" width="1000" height="80"/></clipPath></defs>`
     + `<path d="${ticks}" class="qt" vector-effect="non-scaling-stroke"/><path d="${step}" fill="${ch}" clip-path="url(#fl-up)" data-team="${esc(g.home)}"/><path d="${step}" fill="${ca}" clip-path="url(#fl-dn)" data-team="${esc(g.away)}"/>`
     + `<path d="M0 80H1000" class="zero" vector-effect="non-scaling-stroke"/></svg>`
@@ -2196,7 +2220,24 @@ function drawFlow(g) {
 function flowAt(i) {
   if (!FL) return;
   FL.i = Math.max(0, Math.min(FL.pts.length - 1, i));
-  const [ds, h, a] = FL.pts[FL.i], g = FL.g, box = $('#gm-flow');
+  flowShow(...FL.pts[FL.i]);
+}
+// the score at minute m of game time (0 is the tip-off): the last change of score at or before it, so a period's last
+// minute holds every point of the period, free throws after the buzzer too (site_data.check_flow)
+function flowMin(m) {
+  if (!FL) return;
+  FL.m = Math.max(0, Math.min(FL.mins, m));
+  const ds = FL.m * 600, sl = $('#gm-flow-min');
+  let k = 0;
+  while (k + 1 < FL.pts.length && FL.pts[k + 1][0] <= ds) k++;
+  sl.value = String(FL.m);
+  sl.classList.toggle('on', true);
+  const [, h, a] = FL.pts[k], when = flowShow(ds, h, a);
+  sl.setAttribute('aria-valuetext', `${when}, ${FL.g.away} ${a} – ${h} ${FL.g.home}`);
+}
+// the cursor, the tip and the scoreboard at a moment of the game, with the score at that moment; returns the period and clock
+function flowShow(ds, h, a) {
+  const g = FL.g, box = $('#gm-flow');
   let p = 1;
   while (ds > PSTART(p + 1)) p++;
   const left = PSTART(p + 1) - ds, at = 100 * ds / FL.end;
@@ -2207,6 +2248,7 @@ function flowAt(i) {
   tip.innerHTML = `<small>${when}</small>${esc(g.away)} ${a} – ${h} ${esc(g.home)}`;
   boardAt(a, h, when);
   tip.style.left = `clamp(0px, calc(${at}% - ${tip.offsetWidth / 2}px), calc(100% - ${tip.offsetWidth}px))`;
+  return when;
 }
 const flowPoint = e => {
   if (!FL) return;
@@ -2215,7 +2257,12 @@ const flowPoint = e => {
   FL.pts.forEach((p, i) => { if (Math.abs(p[0] - ds) < Math.abs(FL.pts[best][0] - ds)) best = i; });
   flowAt(best);
 };
-const flowHide = () => { $$('#gm-flow .fl-cur, #gm-flow .fl-tip').forEach(el => { el.hidden = true; }); boardAt(); };
+// leaving the chart goes back to the minute the slider holds, or to the final when it holds none
+const flowHide = () => {
+  if (FL && FL.m != null) return flowMin(FL.m);
+  $$('#gm-flow .fl-cur, #gm-flow .fl-tip').forEach(el => { el.hidden = true; });
+  boardAt();
+};
 // the scoreboard follows the chart: the score and clock of the play being read, and the final again once the reading ends
 function boardAt(a, h, when) {
   const board = $('#gm-board'), sc = $$('.score span', board), st = $('.mid small', board);
@@ -2240,6 +2287,12 @@ $('#gm-flow').addEventListener('keydown', e => {
   e.preventDefault();
   flowAt(go === -Infinity ? 0 : go === Infinity ? FL.pts.length - 1 : FL.i == null ? (go > 0 ? 0 : FL.pts.length - 1) : FL.i + go);
 });
+$('#gm-flow-min').addEventListener('input', e => flowMin(+e.target.value));
+$$('#gm-flow-sec .fl-steps button').forEach(b => b.addEventListener('click', () => {
+  if (!FL) return;
+  const go = +b.dataset.go;
+  flowMin((FL.m == null ? (go > 0 ? 0 : FL.mins) : FL.m) + go);
+}));
 
 // ---- Who played when (site_data.rotation): each player's stretches on the court as bars on the game flow's clock, under
 // his club's box score; a bar opens its clock times, its minutes and the club's +/- over it
