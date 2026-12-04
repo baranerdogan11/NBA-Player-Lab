@@ -41,13 +41,6 @@
    "scope": "lineups",
    "reason": "2 problems: game 0022600278: 1642274 +/- on the floor -8, box -6; game 0022600278: 1642358 +/- on the floor -3, box -5",
    "first_seen": "2026-11-22T03:30:46Z"
-  },
-  {
-   "game": "0022600337",
-   "gate": "warehouse_tests",
-   "scope": "box",
-   "reason": "team_box: score is the schedule's final score: 1 rows, e.g. ('0022600337', 'MIA', 'WAS', True, 123, 14400.0, 123, 45, 87, 16, 38, 17, 33, 6, 39, 45, 34, 9, 7, 4, 11, 16, 1, 0, 24, 10, 9, 1, 0)",
-   "first_seen": "2026-12-04T03:16:39Z"
   }
  ]
 }
