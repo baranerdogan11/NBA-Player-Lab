@@ -18,7 +18,7 @@ import site_fixture  # noqa: E402
 from rounding import rnd  # noqa: E402
 from site_data import (HIGHS, LEAGUE_FLOOR, RT, STATS, STREAKS, check_garbage, check_highs, check_league_lineups, check_ratings, check_streaks, check_style, check_totals,  # noqa: E402
                        doubles, game_score, inches, streaks,
-                       garbage_totals, write_league_lineups, write_lineups, write_ratings, write_site)
+                       garbage_totals, write_calendars, write_league_lineups, write_lineups, write_ratings, write_site)
 
 checks = {}
 out = tempfile.mkdtemp()
@@ -325,6 +325,11 @@ checks["a final's event carries its score and every event links its game page"] 
     e["URL"].endswith(f"?l#game/{by_uid[e['UID']]['gid']}")
     and (by_uid[e["UID"]]["hs"] is None or f"{by_uid[e['UID']]['as']}\\, " in e["DESCRIPTION"] and e["DESCRIPTION"].startswith("Final: "))
     for c in cals for e in cals[c])
+
+tbd = tempfile.mkdtemp()   # a knockout game with one club decided: its calendar names the other side TBD
+write_calendars(tbd, teams[:1], [{"gid": "0062600001", "time": "2026-12-09T00:30:00Z", "home": teams[0]["code"], "away": None, "final": False}])
+checks["a game whose other club is not decided yet is in the calendar as TBD @ club"] = (
+    f"SUMMARY:TBD @ {teams[0]['name']}" in open(os.path.join(tbd, "cal", f"{teams[0]['code']}.ics")).read().replace("\r\n ", ""))
 
 for name, passed in checks.items():
     print(("PASS " if passed else "FAIL ") + name)

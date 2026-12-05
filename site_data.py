@@ -276,8 +276,10 @@ def _ics(s):   # TEXT escaping (RFC 5545 3.3.11)
 
 def write_calendars(out, teams, games):
     """cal/<CODE>.ics for every club: its games in tip-off order, each two and a half hours long. The files change only
-    when the schedule or a score does (DTSTAMP is the tip-off), so a data update leaves them alone."""
+    when the schedule or a score does (DTSTAMP is the tip-off), so a data update leaves them alone. A side the schedule
+    has not named yet (an NBA Cup knockout game, the play-in) is TBD."""
     names = {t["code"]: t["name"] for t in teams}
+    names[None] = "TBD"
     for t in teams:
         ev = []
         for g in sorted(games, key=lambda g: (g["time"], g["gid"])):
