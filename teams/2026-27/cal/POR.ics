@@ -232,9 +232,19 @@ DTSTAMP:20261206T030000Z
 DTSTART:20261206T030000Z
 DURATION:PT2H30M
 SUMMARY:Grizzlies @ Trail Blazers
-DESCRIPTION:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/002260
- 1204
+DESCRIPTION:Final: Grizzlies 102\, Trail Blazers 88\nhttps://baranerdogan1
+ 1.github.io/NBA-Player-Lab/?l#game/0022601204
 URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601204
+END:VEVENT
+BEGIN:VEVENT
+UID:0022601228@nba-player-lab
+DTSTAMP:20261211T010000Z
+DTSTART:20261211T010000Z
+DURATION:PT2H30M
+SUMMARY:Trail Blazers @ Mavericks
+DESCRIPTION:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/002260
+ 1228
+URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601228
 END:VEVENT
 BEGIN:VEVENT
 UID:0022600348@nba-player-lab

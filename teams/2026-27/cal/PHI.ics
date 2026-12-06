@@ -242,9 +242,19 @@ DTSTAMP:20261205T000000Z
 DTSTART:20261205T000000Z
 DURATION:PT2H30M
 SUMMARY:76ers @ Hawks
-DESCRIPTION:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/002260
- 1202
+DESCRIPTION:Final: 76ers 98\, Hawks 107\nhttps://baranerdogan11.github.io/
+ NBA-Player-Lab/?l#game/0022601202
 URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601202
+END:VEVENT
+BEGIN:VEVENT
+UID:0022601227@nba-player-lab
+DTSTAMP:20261211T000000Z
+DTSTART:20261211T000000Z
+DURATION:PT2H30M
+SUMMARY:Pistons @ 76ers
+DESCRIPTION:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/002260
+ 1227
+URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601227
 END:VEVENT
 BEGIN:VEVENT
 UID:0022600343@nba-player-lab

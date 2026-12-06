@@ -232,9 +232,19 @@ DTSTAMP:20261206T003000Z
 DTSTART:20261206T003000Z
 DURATION:PT2H30M
 SUMMARY:Celtics @ Pistons
-DESCRIPTION:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/002260
- 1201
+DESCRIPTION:Final: Celtics 117\, Pistons 103\nhttps://baranerdogan11.githu
+ b.io/NBA-Player-Lab/?l#game/0022601201
 URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601201
+END:VEVENT
+BEGIN:VEVENT
+UID:0022601229@nba-player-lab
+DTSTAMP:20261209T000000Z
+DTSTART:20261209T000000Z
+DURATION:PT2H30M
+SUMMARY:Celtics @ Hawks
+DESCRIPTION:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/002260
+ 1229
+URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601229
 END:VEVENT
 BEGIN:VEVENT
 UID:0022600349@nba-player-lab

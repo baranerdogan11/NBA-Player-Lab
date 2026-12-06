@@ -2,13 +2,13 @@
  "season": "2026-27",
  "tables": {
   "teams": 30,
-  "games": 1296,
+  "games": 1298,
   "players": 537,
   "roster": 527,
-  "box": 9981,
-  "team_box": 650,
-  "periods": 2632,
-  "events": 192344,
-  "shots": 57031
+  "box": 10122,
+  "team_box": 658,
+  "periods": 2664,
+  "events": 194609,
+  "shots": 57733
  }
 }
