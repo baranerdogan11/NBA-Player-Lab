@@ -1,11 +1,11 @@
 {
  "season": "2026-27",
- "checked_at": "2026-12-07T04:23:58Z",
+ "checked_at": "2026-12-07T07:24:03Z",
  "rows": {
   "teams": 30,
   "games": 1298,
   "players": 537,
-  "roster": 527,
+  "roster": 526,
   "box": 10368,
   "team_box": 672,
   "periods": 2720,
