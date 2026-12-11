@@ -454,10 +454,12 @@ def write_ratings(out, teams, rows):
     _dump(os.path.join(out, "ratings.json"), {"teams": list(tot.values())})
 
 
-def check_ratings(out, rows=(), held=()):
+def check_ratings(out, rows=(), held=(), corr=None):
     """Raises unless every club's totals behind its ratings (points, FGA, OREB, TOV and FTA, its own and its
     opponents') are the sums of its lineup rows, over the same games: its finals but those held out of the lineups
-    (quarantine.py), whose write_ratings() rows are taken off the totals first."""
+    (quarantine.py), whose write_ratings() rows are taken off the totals first, less the post-game stat corrections
+    the box score took and the play-by-play did not (corr, from stat_corrections())."""
+    corr = corr or {}
     by = {(r["gid"], r["team"]): r for r in rows}
     for c in json.load(open(os.path.join(out, "ratings.json")))["teams"]:
         path = os.path.join(out, "lineups", f"{c['code']}.json")
@@ -469,9 +471,36 @@ def check_ratings(out, rows=(), held=()):
             o = by[(r["gid"], r["opp"])]
             gp -= 1
             box = [b - x for b, x in zip(box, [r["pts"], o["pts"], *(r[k] for k in LU_COUNTS), *(o[k] for k in LU_COUNTS)])]
+        for r in (r for r in rows if r["team"] == c["code"] and r["gid"] not in held):
+            mine, theirs = corr.get((r["gid"], r["team"]), {}), corr.get((r["gid"], r["opp"]), {})
+            box = [b - x for b, x in zip(box, [0, 0, *(mine.get(k, 0) for k in LU_COUNTS), *(theirs.get(k, 0) for k in LU_COUNTS)])]
         if len(lu["games"]) != gp or got != box:
             raise ValueError(f"{c['code']}: lineups add up to {len(lu['games'])} games {got}, box scores {c['gp']} games {box} "
                              f"(pts, opp_pts, {', '.join(LU_COUNTS)}, opp_...)")
+
+
+def stat_corrections(rows, stints, held=(), most=2):
+    """{(gid, team): {stat: box minus play-by-play}} for every final whose team box FGA, OREB, TOV or FTA differ from
+    its lineup stints' (stints: lineups.py rows with game, team and LU_COUNTS): a stat correction the league made in
+    the box score after the buzzer and never carried into the play-by-play (a missed shot or a rebound credited
+    late). Raises if a club's stat in a game is off by more than most, which is a feed problem, not a correction."""
+    pbp = {}
+    for s in stints:
+        d = pbp.setdefault((s["game"], s["team"]), dict.fromkeys(LU_COUNTS, 0))
+        for k in LU_COUNTS:
+            d[k] += int(s[k])
+    out = {}
+    for r in rows:
+        if r["gid"] in held or (r["gid"], r["team"]) not in pbp:
+            continue
+        d = {k: int(r[k]) - pbp[(r["gid"], r["team"])][k] for k in LU_COUNTS}
+        d = {k: v for k, v in d.items() if v}
+        if any(abs(v) > most for v in d.values()):
+            raise ValueError(f"game {r['gid']} {r['team']}: box score minus play-by-play {d}, more than a stat correction")
+        if d:
+            print(f"   stat correction in the box score only: game {r['gid']} {r['team']} {d}")
+            out[(r["gid"], r["team"])] = d
+    return out
 
 
 def check_style(out):
@@ -753,7 +782,11 @@ if __name__ == "__main__":
     write_site(out, SEASON, SEASON, built, teams, players, games, lines)
     rows = team_lines(wh)
     write_ratings(out, teams, rows)
-    check_ratings(out, rows, quarantine.held(wh, "lineups"))   # lineups.py has written teams/<season>/lineups/ by now
+    import duckdb
+    held = quarantine.held(wh, "lineups")
+    st = duckdb.connect().execute(f"select game, team, {', '.join(LU_COUNTS)} from read_parquet('{os.path.join(wh, 'stints.parquet')}')")
+    st = [dict(zip([c[0] for c in st.description], r)) for r in st.fetchall()]
+    check_ratings(out, rows, held, stat_corrections(rows, st, held))   # lineups.py has written teams/<season>/lineups/ by now
     check_style(out)
     write_league_lineups(out, teams)
     check_league_lineups(out, teams)

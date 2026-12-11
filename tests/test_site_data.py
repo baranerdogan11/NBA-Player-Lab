@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures"))
 import site_fixture  # noqa: E402
 from rounding import rnd  # noqa: E402
 from site_data import (HIGHS, LEAGUE_FLOOR, RT, STATS, STREAKS, check_garbage, check_highs, check_league_lineups, check_ratings, check_streaks, check_style, check_totals,  # noqa: E402
+                       stat_corrections,
                        doubles, game_score, inches, streaks,
                        garbage_totals, write_calendars, write_league_lineups, write_lineups, write_ratings, write_site)
 
@@ -81,6 +82,23 @@ def gate(*held):
 
 
 checks["the ratings gate passes when the lineups add up to the box scores"] = gate()
+# a post-game stat correction: the box score credits a missed shot and an offensive rebound the play-by-play never got
+pbp_stints = [{**u, "game": u["gid"]} for u in units]
+fixed = json.loads(json.dumps(site_fixture.team_lines(games, lines)))
+fixed[0]["fga"] += 1
+fixed[0]["oreb"] += 1
+write_ratings(out, teams, fixed)
+checks["the ratings gate fails on a box score the lineups do not add up to"] = not gate(fixed)
+corr = stat_corrections(fixed, pbp_stints)
+checks["a box-score-only stat correction is found per game and club"] = corr == {(fixed[0]["gid"], fixed[0]["team"]): {"fga": 1, "oreb": 1}}
+checks["the ratings gate passes once the stat correction is taken off"] = gate(fixed, (), corr)
+fixed[0]["fga"] += 5
+try:
+    stat_corrections(fixed, pbp_stints)
+    checks["a difference too big for a stat correction raises"] = False
+except ValueError:
+    checks["a difference too big for a stat correction raises"] = True
+write_ratings(out, teams, site_fixture.team_lines(games, lines))
 
 
 def garbage_gate():
