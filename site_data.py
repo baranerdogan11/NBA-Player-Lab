@@ -7,10 +7,11 @@ RAPM (rapm.py), a model's estimate rather than a ratio of totals, written alread
 
 Files under <out>/ (out is teams/<season>/):
   index.json        season, label, build time, the 30 clubs with colours and games played
-  games.json        every game of the schedule: date, tip time, clubs, and the score (and its periods) once final
+  games.json        every game of the schedule: date, tip time, clubs, and the score (and its periods) once final;
+                    under "cup" the NBA Cup final, laid out the same (it counts for no record or total)
   <CODE>.json       the club's players, each with a log of his box-score lines (any club, newest last), each line with
                     its Game Score gs in tenths (game_score())
-  games/<gid>.json  one final: score by period, both box scores and, from the play-by-play, its flow: [[ds, home, away],
+  games/<gid>.json  one final (the Cup final with "cup": true): score by period, both box scores and, from the play-by-play, its flow: [[ds, home, away],
                     ...], the score after every change, ds the tenths of a second of game time played; it ends on the
                     final and passes through every period's score; and its rotation: {pid: [[from, to, pm], ...]}, the
                     stretches each player was on the floor (from the lineup stints, lineups.py), from and to in the same
@@ -47,7 +48,7 @@ Files under <out>/ (out is teams/<season>/):
                     UID per gid so a moved game moves in subscribed calendars, the final score once there is one
 
 from_warehouse() turns the warehouse tables (warehouse/<season>/*.parquet, see warehouse.py) into those rows: regular
-season games only, and box lines of every player who was active (a coach's decision is a line with 0 seconds; inactive
+season games only (cup_finals() reads the NBA Cup final the same way), and box lines of every player who was active (a coach's decision is a line with 0 seconds; inactive
 players have none). Every player on a club's roster is listed under that club, with an empty log until his first game;
 a player no longer on any roster stays under the club of his last box score.
 usage: python site_data.py [2026-27]   (reads warehouse/<season>/, writes teams/<season>/)
@@ -181,13 +182,15 @@ def check_draft(p):
     return list(d)
 
 
-def write_site(out, season, label, built, teams, players, games, lines):
+def write_site(out, season, label, built, teams, players, games, lines, cup=((), ())):
     """teams: load_teams() rows. players: pid, team (current), name, jersey, pos, height, born, country, rookie (his first
     NBA season is this one), and optionally draft ([year, round, overall pick], [] undrafted, None not known: no roster row),
     o_rapm, d_rapm (unrounded, from rapm.py).
     games: gid, date, time (UTC ISO), home, away, final, hs, as, periods ([[home, away], ...]) and optionally flow
     (game_flow()) and rotation (rotation(), both clubs' together) for finals.
-    lines: one per player per final: gid, team, pid, name, start, sec and every key in STATS."""
+    lines: one per player per final: gid, team, pid, name, start, sec and every key in STATS.
+    cup: (games, lines) of the NBA Cup final, laid out the same (cup_finals()). It counts for nothing here, so it is
+    listed under games.json "cup" and written to games/<gid>.json with "cup": true; the clubs' calendars have it."""
     final = {g["gid"]: g for g in games if g["final"]}
     gp = {t["code"]: 0 for t in teams}
     for g in final.values():
@@ -196,27 +199,19 @@ def write_site(out, season, label, built, teams, players, games, lines):
     _dump(os.path.join(out, "index.json"), {
         "season": season, "label": label, "built": built,
         "teams": [{**{k: t[k] for k in ("code", "id", "city", "name", "conf", "div", "colors")}, "gp": gp[t["code"]]} for t in teams]})
-    _dump(os.path.join(out, "games.json"), {"games": [
-        {"gid": g["gid"], "date": g["date"], "time": g["time"], "home": g["home"], "away": g["away"],
-         "hs": g["hs"] if g["final"] else None, "as": g["as"] if g["final"] else None,
-         **({"periods": g["periods"]} if g["final"] else {})} for g in sorted(games, key=lambda g: (g["time"], g["gid"]))]})
 
-    by_game = {}
-    for r in lines:
-        by_game.setdefault(r["gid"], []).append(r)
-    for gid, g in final.items():
-        box = {c: [{"pid": r["pid"], "name": r["name"], **_line(r)} for r in by_game.get(gid, []) if r["team"] == c]
-               for c in (g["home"], g["away"])}
-        for c, side in ((g["home"], "hs"), (g["away"], "as")):
-            if sum(x["pts"] for x in box[c]) != g[side]:
-                raise ValueError(f"game {gid}: {c} box score adds up to {sum(x['pts'] for x in box[c])}, final says {g[side]}")
-        if "flow" in g:
-            check_flow(g)
-        if "rotation" in g:
-            check_rotation({**g, "box": box})
-        _dump(os.path.join(out, "games", f"{gid}.json"), {
-            "gid": gid, "date": g["date"], "home": g["home"], "away": g["away"], "hs": g["hs"], "as": g["as"],
-            "periods": g["periods"], "box": box, **{k: g[k] for k in ("flow", "rotation") if k in g}})
+    def listed(gs):
+        return [{"gid": g["gid"], "date": g["date"], "time": g["time"], "home": g["home"], "away": g["away"],
+                 "hs": g["hs"] if g["final"] else None, "as": g["as"] if g["final"] else None,
+                 **({"periods": g["periods"]} if g["final"] else {})} for g in sorted(gs, key=lambda g: (g["time"], g["gid"]))]
+    _dump(os.path.join(out, "games.json"), {"games": listed(games), **({"cup": listed(cup[0])} if cup[0] else {})})
+    for gs, ls, extra in ((games, lines, {}), (cup[0], cup[1], {"cup": True})):
+        by_game = {}
+        for r in ls:
+            by_game.setdefault(r["gid"], []).append(r)
+        for g in gs:
+            if g["final"]:
+                write_game(out, g, by_game.get(g["gid"], []), extra)
 
     logs = {}
     for r in sorted(lines, key=lambda r: (final[r["gid"]]["time"], r["gid"])):
@@ -267,7 +262,23 @@ def write_site(out, season, label, built, teams, players, games, lines):
     check_highs(out, final)
     check_totals(out)
     check_streaks(out)
-    write_calendars(out, teams, games)
+    write_calendars(out, teams, [*games, *({**g, "cup": True} for g in cup[0])])
+
+
+def write_game(out, g, rows, extra):
+    """games/<gid>.json for the final g from its box-score lines rows, each club's points held to the final score."""
+    gid = g["gid"]
+    box = {c: [{"pid": r["pid"], "name": r["name"], **_line(r)} for r in rows if r["team"] == c] for c in (g["home"], g["away"])}
+    for c, side in ((g["home"], "hs"), (g["away"], "as")):
+        if sum(x["pts"] for x in box[c]) != g[side]:
+            raise ValueError(f"game {gid}: {c} box score adds up to {sum(x['pts'] for x in box[c])}, final says {g[side]}")
+    if "flow" in g:
+        check_flow(g)
+    if "rotation" in g:
+        check_rotation({**g, "box": box})
+    _dump(os.path.join(out, "games", f"{gid}.json"), {
+        "gid": gid, "date": g["date"], "home": g["home"], "away": g["away"], "hs": g["hs"], "as": g["as"],
+        "periods": g["periods"], "box": box, **{k: g[k] for k in ("flow", "rotation") if k in g}, **extra})
 
 
 def _ics(s):   # TEXT escaping (RFC 5545 3.3.11)
@@ -290,7 +301,7 @@ def write_calendars(out, teams, games):
             url = f"{SITE}?l#game/{g['gid']}"
             note = f"Final: {a} {g['as']}, {h} {g['hs']}\n{url}" if g["final"] else url
             ev += ["BEGIN:VEVENT", f"UID:{g['gid']}@nba-player-lab", f"DTSTAMP:{at}", f"DTSTART:{at}", "DURATION:PT2H30M",
-                   f"SUMMARY:{_ics(f'{a} @ {h}')}", f"DESCRIPTION:{_ics(note)}", f"URL:{url}", "END:VEVENT"]
+                   f"SUMMARY:{_ics(('NBA Cup final: ' if g.get('cup') else '') + f'{a} @ {h}')}", f"DESCRIPTION:{_ics(note)}", f"URL:{url}", "END:VEVENT"]
         lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NBA Player Lab//Schedule//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
                  f"X-WR-CALNAME:{_ics(t['city'] + ' ' + t['name'])}", "X-PUBLISHED-TTL:PT6H", "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
                  *ev, "END:VCALENDAR"]
@@ -668,38 +679,45 @@ def check_league_lineups(out, teams):
             raise ValueError(f"league lineups: {key} differ from the club files at {diff[:3]}")
 
 
-def from_warehouse(wh):
-    """players, games, lines for write_site() from the Parquet tables in the directory wh. A game whose box score is
-    quarantined (quarantine.py) is read as not final yet; one held out of the game flow has no flow, and one held out of
-    the lineups or the rotation has no rotation."""
+def _connect(wh):
+    """A DuckDB connection with the warehouse tables of the directory wh as views; games as quarantine.py reads them."""
     import duckdb
     import quarantine
     con = duckdb.connect()
     for t in ("box", "players", "periods"):
         con.execute(f"create view {t} as select * from read_parquet('{os.path.join(wh, t + '.parquet')}')")
     con.execute(f"create view games as select * from {quarantine.games_sql(wh)}")
-    no_flow = quarantine.held(wh, "flow", gate="flow")
-    no_rot = quarantine.held(wh, "rotation", gate="rotation")
     if os.path.exists(os.path.join(wh, "roster.parquet")):
         con.execute(f"create view roster as select * from read_parquet('{os.path.join(wh, 'roster.parquet')}')")
     else:   # an earlier season, or a warehouse built before rosters were fetched: players come from box scores only
         con.execute("create view roster as select null::int as player, '' as team, '' as name, '' as jersey, '' as position, '' as height, "
                     "'' as country, null::int as from_year, null::int as draft_year, null::int as draft_round, null::int as draft_pick where false")
+    return con
 
-    def rows(sql):
-        cur = con.execute(sql)
-        cols = [c[0] for c in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
 
-    played = "from box b join games g using (game) join players p using (player) where g.game_type = 'regular' and g.final and b.status = 'ACTIVE'"
+def _rows(con, sql):
+    cur = con.execute(sql)
+    cols = [c[0] for c in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def _played(gtype):
+    return f"from box b join games g using (game) join players p using (player) where g.game_type = '{gtype}' and g.final and b.status = 'ACTIVE'"
+
+
+def _games(con, wh, gtype):
+    """games and lines (write_site()) of the game type gtype (warehouse.GAME_TYPE), from the connection _connect() made."""
+    import quarantine
+    no_flow = quarantine.held(wh, "flow", gate="flow")
+    no_rot = quarantine.held(wh, "rotation", gate="rotation")
     qtr = {}
-    for r in rows("select q.game, q.period, sum(q.pts) filter (where q.team = g.home) as h, sum(q.pts) filter (where q.team = g.away) as a "
-                  "from periods q join games g using (game) group by all order by q.game, q.period"):
+    for r in _rows(con, "select q.game, q.period, sum(q.pts) filter (where q.team = g.home) as h, sum(q.pts) filter (where q.team = g.away) as a "
+                   f"from periods q join games g using (game) where g.game_type = '{gtype}' group by all order by q.game, q.period"):
         qtr.setdefault(r["game"], []).append([int(r["h"] or 0), int(r["a"] or 0)])
     flows = {}
     if os.path.exists(os.path.join(wh, "events.parquet")):
         for r in con.execute(f"select e.game, e.period, e.clock, e.score_home, e.score_away from read_parquet('{os.path.join(wh, 'events.parquet')}') e "
-                             "join games g using (game) where g.game_type = 'regular' and g.final order by e.game, e.order_no").fetchall():
+                             f"join games g using (game) where g.game_type = '{gtype}' and g.final order by e.game, e.order_no").fetchall():
             flows.setdefault(r[0], []).append(r[1:])
     rots = {}
     if os.path.exists(os.path.join(wh, "stints.parquet")):   # lineups.py writes only the games that pass its gates
@@ -711,10 +729,30 @@ def from_warehouse(wh):
     games = [{**g, "final": bool(g["final"]), **({"periods": qtr.get(g["gid"], [])} if g["final"] else {}),
               **({"flow": game_flow(flows[g["gid"]])} if g["gid"] in flows and g["gid"] not in no_flow else {}),
               **({"rotation": rots[g["gid"]]} if g["gid"] in rots and g["final"] else {})}
-             for g in rows("select game as gid, strftime(date, '%Y-%m-%d') as \"date\", strftime(tipoff_utc, '%Y-%m-%dT%H:%M:%SZ') as \"time\", "
-                           "home, away, final, home_score as hs, away_score as \"as\" from games where game_type = 'regular'")]
+             for g in _rows(con, "select game as gid, strftime(date, '%Y-%m-%d') as \"date\", strftime(tipoff_utc, '%Y-%m-%dT%H:%M:%SZ') as \"time\", "
+                            f"home, away, final, home_score as hs, away_score as \"as\" from games where game_type = '{gtype}'")]
     stat = ", ".join(f"coalesce(b.{'plus_minus' if k == 'pm' else k}, 0) as {k}" for k in STATS)
-    lines = rows(f"select b.game as gid, b.team, b.player::varchar as pid, p.name, b.starter as start, round(b.seconds)::int as sec, {stat} {played}")
+    lines = _rows(con, f"select b.game as gid, b.team, b.player::varchar as pid, p.name, b.starter as start, round(b.seconds)::int as sec, {stat} {_played(gtype)}")
+    return games, lines
+
+
+def cup_finals(wh):
+    """games and lines of the NBA Cup final (game type 006) for write_site()'s cup: not a regular-season game, so its
+    box score counts for no record, total or average; the site shows it as a game of its own."""
+    return _games(_connect(wh), wh, "cup_final")
+
+
+def from_warehouse(wh):
+    """players, games, lines for write_site() from the Parquet tables in the directory wh. A game whose box score is
+    quarantined (quarantine.py) is read as not final yet; one held out of the game flow has no flow, and one held out of
+    the lineups or the rotation has no rotation."""
+    con = _connect(wh)
+
+    def rows(sql):
+        return _rows(con, sql)
+
+    played = _played("regular")
+    games, lines = _games(con, wh, "regular")
     boxed = rows("select b.player::varchar as pid, arg_max(b.team, g.tipoff_utc) as team, any_value(p.name) as \"name\", "
                  "arg_max(b.jersey, g.tipoff_utc) as jersey, arg_max(b.position, g.tipoff_utc) filter (where b.position is not null) as pos, "
                  f"null as height, null as born, null as country, false as rookie, null as draft {played} group by b.player")
@@ -761,10 +799,11 @@ if __name__ == "__main__":
     import quarantine
     teams = load_teams()
     players, games, lines = from_warehouse(wh)
+    cup = cup_finals(wh)
     bad, bad_rot, box = {}, {}, {}
-    for r in lines:
+    for r in [*lines, *cup[1]]:
         box.setdefault(r["gid"], {}).setdefault(r["team"], []).append(r)
-    for g in games:   # a game whose flow or rotation fails its check is quarantined and drawn without one
+    for g in [*games, *cup[0]]:   # a game whose flow or rotation fails its check is quarantined and drawn without one
         try:
             if "flow" in g:
                 check_flow(g)
@@ -779,7 +818,7 @@ if __name__ == "__main__":
             del g["rotation"]
     quarantine.record(wh, "flow", bad)
     quarantine.record(wh, "rotation", bad_rot)
-    write_site(out, SEASON, SEASON, built, teams, players, games, lines)
+    write_site(out, SEASON, SEASON, built, teams, players, games, lines, cup)
     rows = team_lines(wh)
     write_ratings(out, teams, rows)
     import duckdb

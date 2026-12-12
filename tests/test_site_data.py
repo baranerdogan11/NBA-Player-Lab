@@ -349,6 +349,33 @@ write_calendars(tbd, teams[:1], [{"gid": "0062600001", "time": "2026-12-09T00:30
 checks["a game whose other club is not decided yet is in the calendar as TBD @ club"] = (
     f"SUMMARY:TBD @ {teams[0]['name']}" in open(os.path.join(tbd, "cal", f"{teams[0]['code']}.ics")).read().replace("\r\n ", ""))
 
+# the NBA Cup final: a fixture game moved to game type 006 after the last final, written as write_site()'s cup
+src = finals[-1]
+cg = {**next(g for g in games if g["gid"] == src["gid"]), "gid": "0062600001", "time": "2099-12-12T01:00:00Z", "date": "2099-12-11"}
+cg.pop("rotation", None)
+cl = [{**r, "gid": cg["gid"]} for r in lines if r["gid"] == src["gid"]]
+base_out, cup_out = tempfile.mkdtemp(), tempfile.mkdtemp()   # the same league with and without it
+write_site(base_out, "2026-27", "2026-27", "2026-10-26T06:00:00Z", teams, players, games, lines)
+write_site(cup_out, "2026-27", "2026-27", "2026-10-26T06:00:00Z", teams, players, games, lines, ([cg], cl))
+
+
+def cup_load(name, d=cup_out):
+    return json.load(open(os.path.join(d, name)))
+
+
+checks["the Cup final is listed under games.json cup, the schedule untouched"] = (
+    cup_load("games.json")["games"] == cup_load("games.json", base_out)["games"]
+    and [g["gid"] for g in cup_load("games.json")["cup"]] == [cg["gid"]] and "cup" not in cup_load("games.json", base_out))
+cbox = cup_load(os.path.join("games", f"{cg['gid']}.json"))
+checks["the Cup final has its game page, marked cup, its box score the game's"] = (
+    cbox["cup"] is True and cbox["box"] == cup_load(os.path.join("games", f"{src['gid']}.json"), base_out)["box"] and cbox["hs"] == src["hs"])
+checks["the Cup final counts for no record, log or total"] = all(
+    cup_load(f) == cup_load(f, base_out) for f in ("index.json", "leaders.json", "night.json", "highs.json", *(f"{t['code']}.json" for t in teams)))
+ccal = open(os.path.join(cup_out, "cal", f"{cg['home']}.ics")).read().replace("\r\n ", "")
+checks["the Cup final is in both clubs' calendars, titled as the Cup final"] = all(
+    f"SUMMARY:NBA Cup final: {team_name[cg['away']]} @ {team_name[cg['home']]}" in open(os.path.join(cup_out, "cal", f"{c}.ics")).read().replace("\r\n ", "")
+    for c in (cg["home"], cg["away"])) and ccal.count("BEGIN:VEVENT") == open(os.path.join(base_out, "cal", f"{cg['home']}.ics")).read().count("BEGIN:VEVENT") + 1
+
 for name, passed in checks.items():
     print(("PASS " if passed else "FAIL ") + name)
 sys.exit(0 if all(checks.values()) else 1)

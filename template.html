@@ -321,6 +321,8 @@ html[data-theme="dark"] :is(.chip.on,.mark,.crest.on) img{inset:12%;width:76%;he
 .card .row.win .sc{color:var(--ink)}
 .card .row:not(.win) .nm{color:var(--ink2)}
 .card .ft{grid-column:2;grid-row:1/3;display:grid;place-items:center;writing-mode:vertical-rl;border-left:2px dashed var(--ink);background:var(--riso-yellow);color:#1a1a1a;mix-blend-mode:var(--blend);font:900 .6562rem/1 var(--sans);text-transform:uppercase;letter-spacing:.18em}
+.card.cup{grid-template-rows:auto auto auto}.card.cup .ft{grid-row:1/4}
+.card .cup{grid-column:1;padding:7px 14px 5px;border-bottom:1px dotted var(--ink);font:900 .6562rem/1 var(--sans);text-transform:uppercase;letter-spacing:.18em;color:var(--ink)}
 a.card:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
 a.card:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
 
@@ -1709,6 +1711,10 @@ $('#cmp-a').addEventListener('change', () => { location.hash = `compare/${$('#cm
 $('#cmp-b').addEventListener('change', () => { location.hash = `compare/${$('#cmp-a').value}/${$('#cmp-b').value}`; });
 
 // ---- Standings, from the finals in the schedule: win percentage, then wins, then point difference
+// the NBA Cup final (games.json "cup", once both clubs are named) with the schedule, in tip-off order: shown on Games and
+// the club page, counted in no record
+const withCup = d => [...d.games, ...(d.cup || []).filter(g => g.home && g.away).map(g => ({...g, cup: true}))]
+  .sort((x, y) => x.time.localeCompare(y.time) || x.gid.localeCompare(y.gid));
 // each club's record from the finals in games.json, in schedule order (Standings and the club page)
 function records(G) {
   const R = Object.fromEntries(IDX.teams.map(T => [T.code, {code: T.code, conf: T.conf, w: 0, l: 0, pf: 0, pa: 0, hw: 0, hl: 0, aw: 0, al: 0, seq: []}]));
@@ -1933,10 +1939,11 @@ let CLUB = '';
 try { CLUB = localStorage.getItem('pl-club') || ''; } catch (e) {}
 async function renderTeam(code, my) {
   if (!team(code)) code = team(CLUB) ? CLUB : IDX.teams[0].code;
-  const [G, data, rt, zl] = await Promise.all([get('games.json').then(d => d.games), get(`${code}.json`), get('ratings.json').catch(() => ({teams: []})), get('shots/league.json').catch(() => null)]);
+  const [GC, data, rt, zl] = await Promise.all([get('games.json').then(withCup), get(`${code}.json`), get('ratings.json').catch(() => ({teams: []})), get('shots/league.json').catch(() => null)]);
   if (stale(my)) return;
   // every section starts closed when the page is opened; moving from club to club keeps them as the reader left them
   if (document.body.dataset.page !== 'team') for (const d of $$('#pg-team details.panel')) d.open = false;
+  const G = GC.filter(g => !g.cup);
   CLUB = code;
   try { localStorage.setItem('pl-club', code); } catch (e) {}
   $('#tb-team').href = $('#rl-team').href = `#team/${code}`;
@@ -1949,17 +1956,17 @@ async function renderTeam(code, my) {
   $('#tm-hero').innerHTML = `<div class="badge${lum(T.colors[0]) < 0.03 ? ' dk' : ''}">${logo(code, 'crest')}</div><div class="who"><div class="tag">${logo(code, 'mark')}<span>${EN(T.city)} · ${t(T.conf === 'E' ? 'Eastern Conference' : 'Western Conference')}</span></div><h1>${EN(T.name)}</h1><div class="facts"><span${def('home')}>${t('Home')} <b>${r.hw}-${r.hl}</b></span><span${def('away')}>${t('Away')} <b>${r.aw}-${r.al}</b></span><span${def('l10')}>${t('L10@stat')} <b>${l10(r.seq)}</b>${dots(r.seq)}</span><span${def('strk')}>${t('STRK@stat')} <b>${streak(r.seq)}</b></span></div></div>`;
   const tiles = [['W', String(r.w)], ['L', String(r.l)], ['PCT', winPct(r.w, gp)], ['PPG', avg(r.pf, gp)], ['OPP PPG', avg(r.pa, gp)], ['DIFF', N(d)]];
   $('#tm-tiles').innerHTML = tiles.map(([k, v], i) => `<div class="tile${i === 0 ? ' lead' : ''}" data-k="${k}"${def(STAT_DEF[k])}><b>${v}</b><span>${t(k + '@stat')}</span></div>`).join('');
-  const next = G.filter(g => g.hs == null && (g.home === code || g.away === code)).slice(0, 5);
+  const next = GC.filter(g => g.hs == null && (g.home === code || g.away === code)).slice(0, 5);
   const ics = new URL(`${META.base}cal/${code}.ics`, location.href).href.replace(/^https?:/, 'webcal:'), apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
   Object.assign($('#tm-cal'), apple ? {href: ics, target: '', rel: ''} : {href: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(ics)}`, target: '_blank', rel: 'noopener'});
-  $('#tm-next').innerHTML = next.length ? next.map(g => `<div class="up" data-gid="${esc(g.gid)}"><div class="up-h"><span>${tipDay(g)}</span>${restTag(restDays(G, g, code))}</div>${gameCard(g)}</div>`).join('') : `<p class="empty">${t('No games to come.')}</p>`;
+  $('#tm-next').innerHTML = next.length ? next.map(g => `<div class="up" data-gid="${esc(g.gid)}"><div class="up-h"><span>${tipDay(g)}</span>${restTag(restDays(GC, g, code))}</div>${gameCard(g)}</div>`).join('') : `<p class="empty">${t('No games to come.')}</p>`;
   // every final so far, latest first: the score as the game page has it, and the record after it (the Standings count)
-  const past = G.filter(g => g.hs != null && (g.home === code || g.away === code));
+  const past = GC.filter(g => g.hs != null && (g.home === code || g.away === code));
   let pw = 0, pl = 0;
   const rows = past.map(g => {
     const home = g.home === code, us = home ? g.hs : g.as, them = home ? g.as : g.hs, opp = home ? g.away : g.home, won = us > them, ot = g.periods && g.periods.length > 4 ? g.periods.length - 4 : 0;
-    if (won) pw++; else pl++;
-    return `<tr data-gid="${esc(g.gid)}"><td>${fmtDate(g.date)}</td><td class="l"><a href="#team/${esc(opp)}">${home ? t('vs') : '@'} ${logo(opp)}${esc(opp)}</a></td><td class="l"><a href="#game/${esc(g.gid)}" class="${won ? 'w' : 'lo'}">${won ? t('W') : t('L')} ${us}-${them}${ot ? ` <small>${ot > 1 ? ot : ''}${t('OT')}</small>` : ''}</a></td><td data-rec>${pw}-${pl}</td></tr>`;
+    if (!g.cup) { if (won) pw++; else pl++; }
+    return `<tr data-gid="${esc(g.gid)}"><td>${fmtDate(g.date)}</td><td class="l"><a href="#team/${esc(opp)}">${home ? t('vs') : '@'} ${logo(opp)}${esc(opp)}</a></td><td class="l"><a href="#game/${esc(g.gid)}" class="${won ? 'w' : 'lo'}">${won ? t('W') : t('L')} ${us}-${them}${ot ? ` <small>${ot > 1 ? ot : ''}${t('OT')}</small>` : ''}</a>${g.cup ? ` <small class="cup">${t('NBA Cup final')}</small>` : ''}</td>${g.cup ? '<td></td>' : `<td data-rec>${pw}-${pl}</td>`}</tr>`;
   }).reverse();
   $('#tm-past').setAttribute('style', tc(code));
   $('#tm-past').innerHTML = `<thead><tr><th class="l">${t('Date@stat')}</th><th class="l">${t('Opp@stat')}</th><th class="l"${def(STAT_DEF.Result)}>${t('Result@stat')}</th><th${def('rec')}>${t('Record@stat')}</th></tr></thead><tbody>${rows.length ? rows.join('')
@@ -2154,7 +2161,7 @@ $('#tm-pick').addEventListener('change', e => { location.hash = `team/${e.target
 
 // ---- Games: one day at a time, the latest day with a final unless a date is asked for
 async function renderGames(date, my) {
-  const G = (await get('games.json')).games;
+  const G = withCup(await get('games.json'));
   if (stale(my)) return;
   const days = [...new Set(G.map(g => g.date))];
   const played = G.filter(g => g.hs != null);
@@ -2348,21 +2355,22 @@ $('#gm-box').addEventListener('click', e => {
 const gameCard = g => {
   const row = (code, score, win) => `<div class="row${win ? ' win' : ''}">${logo(code)}<span class="nm">${EN(tname(code))}</span>${score != null ? `<span class="sc">${score}</span>` : ''}</div>`;
   const fin = g.hs != null, inner = `${row(g.away, g.as, fin && g.as > g.hs)}${row(g.home, g.hs, fin && g.hs > g.as)}<div class="ft">${fin ? t('Final') : fmtTime(g.time)}</div>`;
-  return `<a class="card${fin ? '' : ' next'}" href="#game/${esc(g.gid)}" data-gid="${esc(g.gid)}">${inner}</a>`;
+  return `<a class="card${fin ? '' : ' next'}${g.cup ? ' cup' : ''}" href="#game/${esc(g.gid)}" data-gid="${esc(g.gid)}">${g.cup ? `<div class="cup">${t('NBA Cup final')}</div>` : ''}${inner}</a>`;
 };
 
 // ---- Game: the scoreboard in both clubs' colours, the periods and both box scores; before the final, the preview
 async function renderGame(gid, my) {
-  const G = (await get('games.json')).games;
+  const d = await get('games.json'), G = d.games;
   if (stale(my)) return;
-  const next = G.find(x => x.gid === gid && x.hs == null);
-  if (next) return renderPreview(next, G, my);
+  const next = withCup(d).find(x => x.gid === gid && x.hs == null);
+  // the Cup final's preview reads the regular-season games before it, as any other game's does
+  if (next) return renderPreview(next, next.cup ? [...G.filter(x => x.time < next.time), next] : G, my);
   const g = await get(`games/${gid}.json`);
   if (stale(my)) return;
   $('#gm-pre').hidden = true;
   $('#gm-final').hidden = false;
   const H = team(g.home), A = team(g.away);
-  const board = $('#gm-board'), status = `${t('Final')}${g.periods.length > 4 ? ` · ${g.periods.length === 5 ? t('OT') : `${g.periods.length - 4}${t('OT')}`}` : ''} · ${fmtDate(g.date, true)}`;
+  const board = $('#gm-board'), status = `${t('Final')}${g.periods.length > 4 ? ` · ${g.periods.length === 5 ? t('OT') : `${g.periods.length - 4}${t('OT')}`}` : ''}${g.cup ? ` · ${t('NBA Cup final')}` : ''} · ${fmtDate(g.date, true)}`;
   // the picture: the score, each club's three top scorers as the box score has them, and both shot charts once they are in
   let courts = [];
   const top = code => (g.box[code] || []).filter(x => x.sec > 0).sort((a, b) => (b.pts - a.pts) || (b.reb - a.reb)).slice(0, 3)
@@ -2435,7 +2443,7 @@ async function renderPreview(g, G, my) {
   const board = $('#gm-board');
   board.setAttribute('style', `--ch:${H ? H.colors[0] : '#333'};--ca:${A ? A.colors[0] : '#333'}`);
   const side = (code, T, cls) => `<a class="side ${cls}" href="#team/${esc(code)}">${logo(code, 'crest')}<small>${EN(T ? T.city : code)}</small><b><span class="full">${EN(T ? T.name : code)}</span><span class="abbr">${esc(code)}</span></b></a>`;
-  board.innerHTML = `${side(g.away, A, 'a')}<div class="mid"><div class="score tip"><span>${fmtTime(g.time)}</span></div><small>${t('Tip-off@game')} · ${day}</small></div>${side(g.home, H, 'h')}`;
+  board.innerHTML = `${side(g.away, A, 'a')}<div class="mid"><div class="score tip"><span>${fmtTime(g.time)}</span></div><small>${t('Tip-off@game')}${g.cup ? ` · ${t('NBA Cup final')}` : ''} · ${day}</small></div>${side(g.home, H, 'h')}`;
   const form = code => {
     const seq = before.filter(x => x.hs != null && (x.home === code || x.away === code)).map(x => (x.home === code) === (x.hs > x.as));
     return `<div data-team="${esc(code)}" style="${tc(code)}"><a class="nm" href="#team/${esc(code)}">${logo(code)}${EN(tname(code))}</a><b class="rec">${seq.filter(Boolean).length}-${seq.filter(w => !w).length}</b>${dots(seq)}${restTag(restDays(G, g, code))}</div>`;
