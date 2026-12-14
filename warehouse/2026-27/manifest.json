@@ -3,12 +3,12 @@
  "tables": {
   "teams": 30,
   "games": 1298,
-  "players": 538,
+  "players": 539,
   "roster": 525,
-  "box": 11452,
-  "team_box": 734,
-  "periods": 2970,
-  "events": 216973,
-  "shots": 64319
+  "box": 11487,
+  "team_box": 736,
+  "periods": 2978,
+  "events": 217514,
+  "shots": 64493
  }
 }
