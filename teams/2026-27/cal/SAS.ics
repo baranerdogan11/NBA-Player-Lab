@@ -257,6 +257,16 @@ DESCRIPTION:Final: Spurs 109\, Grizzlies 91\nhttps://baranerdogan11.github
 URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0022601230
 END:VEVENT
 BEGIN:VEVENT
+UID:0062600001@nba-player-lab
+DTSTAMP:20261212T010000Z
+DTSTART:20261212T010000Z
+DURATION:PT2H30M
+SUMMARY:NBA Cup final: Spurs @ Celtics
+DESCRIPTION:Final: Spurs 84\, Celtics 94\nhttps://baranerdogan11.github.io
+ /NBA-Player-Lab/?l#game/0062600001
+URL:https://baranerdogan11.github.io/NBA-Player-Lab/?l#game/0062600001
+END:VEVENT
+BEGIN:VEVENT
 UID:0022600353@nba-player-lab
 DTSTAMP:20261214T000000Z
 DTSTART:20261214T000000Z
