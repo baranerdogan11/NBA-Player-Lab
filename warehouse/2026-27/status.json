@@ -1,18 +1,18 @@
 {
  "season": "2026-27",
- "checked_at": "2026-12-19T03:35:53Z",
+ "checked_at": "2026-12-19T03:46:08Z",
  "rows": {
   "teams": 30,
   "games": 1298,
   "players": 539,
   "roster": 526,
-  "box": 12857,
-  "team_box": 814,
-  "periods": 3292,
-  "events": 240313,
-  "shots": 71203
+  "box": 12996,
+  "team_box": 822,
+  "periods": 3324,
+  "events": 242645,
+  "shots": 71905
  },
- "games": 407,
+ "games": 411,
  "tests": 41,
  "failures": 0,
  "quarantined": 0,
