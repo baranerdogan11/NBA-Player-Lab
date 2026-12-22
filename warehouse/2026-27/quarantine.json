@@ -57,13 +57,6 @@
    "first_seen": "2026-12-19T03:00:59Z"
   },
   {
-   "game": "0022600414",
-   "gate": "warehouse_tests",
-   "scope": "pbp",
-   "reason": "play-by-play: blocked shots and heaves per team per game equal the box score: 1 rows, e.g. ('0022600414', 'MIA', 4, 3)",
-   "first_seen": "2026-12-22T03:21:43Z"
-  },
-  {
    "game": "0022601205",
    "gate": "lineups",
    "scope": "lineups",
