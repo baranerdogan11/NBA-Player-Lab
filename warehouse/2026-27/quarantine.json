@@ -57,6 +57,13 @@
    "first_seen": "2026-12-19T03:00:59Z"
   },
   {
+   "game": "0022600423",
+   "gate": "lineups",
+   "scope": "lineups",
+   "reason": "2 problems: game 0022600423: 1643412 +/- on the floor 20, box 19; game 0022600423: 1642484 +/- on the floor 6, box 7",
+   "first_seen": "2026-12-24T02:29:30Z"
+  },
+  {
    "game": "0022601205",
    "gate": "lineups",
    "scope": "lineups",
