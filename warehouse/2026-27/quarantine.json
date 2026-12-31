@@ -64,6 +64,13 @@
    "first_seen": "2026-12-24T02:29:30Z"
   },
   {
+   "game": "0022600471",
+   "gate": "warehouse_tests",
+   "scope": "pbp",
+   "reason": "play-by-play: blocked shots and heaves per team per game equal the box score: 1 rows, e.g. ('0022600471', 'DET', 3, 2)",
+   "first_seen": "2026-12-31T04:44:41Z"
+  },
+  {
    "game": "0022601205",
    "gate": "lineups",
    "scope": "lineups",
