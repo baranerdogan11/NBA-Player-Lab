@@ -64,13 +64,6 @@
    "first_seen": "2026-12-24T02:29:30Z"
   },
   {
-   "game": "0022600473",
-   "gate": "shots",
-   "scope": "shots",
-   "reason": "shot check failed, e.g. player 1629674: shots differ from the box score: shots 3-8 (3P 1-1), box 3-9 (3P 1-1)",
-   "first_seen": "2026-12-31T03:29:39Z"
-  },
-  {
    "game": "0022601205",
    "gate": "lineups",
    "scope": "lineups",
